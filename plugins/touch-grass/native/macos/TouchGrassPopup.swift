@@ -550,14 +550,6 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     ) {
         guard message.name == "touchGrass", message.frameInfo.isMainFrame,
               message.webView === webView, !rewardsInFlight else { return }
-        if message.body as? String == "open-shop", let page = bundledReminderPage,
-           var shopURL = URLComponents(url: page, resolvingAgainstBaseURL: false) {
-            // Keep the reminder's companion selected on entering the shop.
-            shopURL.percentEncodedQuery = message.frameInfo.request.url.flatMap {
-                URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery
-            }
-            if let url = shopURL.url { showReminder(url, variant: "shop") }
-        }
         if message.body as? String == "close" { closeReminder() }
     }
 

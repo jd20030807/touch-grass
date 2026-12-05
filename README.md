@@ -98,7 +98,7 @@ To see your current routine, ask:
 
 ## Treat shop
 
-Tap **Yes** on a scheduled reminder when you take the break to earn one coin. Tap **No** or dismiss the reminder to pass. Test reminders let you try the popup without adding coins. Open the **Treat Shop** from the leaf in your Mac’s menu bar, or from the banner after earning a coin.
+Tap **Yes** on a scheduled reminder when you take the break to earn one coin, or tap **No** to pass. Either answer closes the reminder. Test reminders let you try the popup without adding coins. Open the **Treat Shop** from the leaf in your Mac’s menu bar.
 
 Spend coins on a fish biscuit, a water saucer, or a yarn ball. You can save an item for later or pick a companion and use it right away. The shop works with the included companions and any companion you’ve added. Your coins and items live on your Mac.
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2 - 2026-12-05
+
+- Close the reminder on Yes or No. Yes saves your coin before closing.
+
 ## 0.2.1 - 2026-12-05
 
 - Award coins only for Yes on scheduled reminders. Test reminders and chat requests do not change your wallet.

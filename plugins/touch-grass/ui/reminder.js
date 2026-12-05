@@ -24,6 +24,7 @@
   const rewardAction = (action, fields = {}) => native.touchGrassRewards.postMessage({ action, ...fields });
 
   function closeReminder() {
+    window.clearTimeout(timer);
     if (native?.touchGrass) {
       native.touchGrass.postMessage('close');
       return;
@@ -41,6 +42,7 @@
   const placeholder = document.querySelector('#placeholder');
   const close = document.querySelector('#close');
   const progress = document.querySelector('#progress');
+  let timer;
 
   if (popup?.mode === 'shop') {
     banner.hidden = true;
@@ -92,7 +94,6 @@
     pet.addEventListener('error', showFallback);
   } else showFallback();
 
-  let timer;
   function startTimer(duration) {
     progress.hidden = false;
     progress.style.setProperty('--duration', `${duration}s`);
@@ -110,7 +111,6 @@
 
   close.addEventListener('click', () => {
     if (close.disabled) return;
-    stopTimer();
     closeReminder();
   });
   document.addEventListener('keydown', (event) => {
@@ -131,33 +131,25 @@
   };
   const yes = document.querySelector('#yes');
   const no = document.querySelector('#no');
-  const shopLink = document.querySelector('#open-shop');
   const feedback = document.querySelector('#reminder-feedback');
   banner.classList.add('banner--interactive');
   document.querySelector('#follow-up').hidden = false;
   const question = document.querySelector('#follow-up-question');
   question.textContent = questions[payload.eventId] ?? 'Did you take a break?';
   if (popup.mode === 'demo') yes.textContent = 'Yes';
-  no.addEventListener('click', () => close.click());
-  shopLink.addEventListener('click', () => native.touchGrass.postMessage('open-shop'));
+  no.addEventListener('click', closeReminder);
   yes.addEventListener('click', async (event) => {
-    if (!event.isTrusted) return;
+    if (!event.isTrusted || yes.disabled) return;
+    if (popup.mode === 'demo') {
+      closeReminder();
+      return;
+    }
     yes.disabled = no.disabled = close.disabled = true;
     feedback.hidden = true;
     stopTimer();
     try {
-      if (popup.mode === 'earn') {
-        const { balance } = await rewardAction('claim');
-        question.textContent = `+1 coin · ${coinLabel(balance)} in your wallet`;
-      } else {
-        question.textContent = 'Test reminder complete.';
-      }
-      feedback.hidden = true;
-      yes.hidden = no.hidden = true;
-      shopLink.hidden = false;
-      // Keep the controls available after earning a coin, without leaving the
-      // reminder on screen indefinitely.
-      if (!popup.linger) startTimer(12);
+      await rewardAction('claim');
+      closeReminder();
     } catch (error) {
       feedback.textContent = error.message || 'Couldn’t save your coin. Try again.';
       feedback.hidden = false;

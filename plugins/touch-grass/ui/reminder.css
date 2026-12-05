@@ -266,7 +266,6 @@ h1 {
 .pill--yes { background: var(--sage-soft); }
 .pill--yes span { color: #70501e; }
 .pill--yes .coin { width: 14px; height: 14px; }
-.pill--shop { color: #405f48; }
 .feedback { margin: 4px 0 0; font-size: 10px; color: #685128; line-height: 1.15; }
 
 .shop {
