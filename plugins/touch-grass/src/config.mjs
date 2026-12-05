@@ -73,6 +73,7 @@ export function getDataPaths(env = process.env) {
     dir,
     config: path.join(dir, 'config.json'),
     state: path.join(dir, 'state.json'),
+    rewards: path.join(dir, 'rewards.json'),
     lock: path.join(dir, '.state.lock')
   };
 }
@@ -329,7 +330,7 @@ function normalizeState(input = {}) {
   };
 }
 
-async function readJsonOrDefault(filePath, fallback) {
+export async function readJsonOrDefault(filePath, fallback) {
   try {
     return JSON.parse(await readFile(filePath, 'utf8'));
   } catch (error) {
@@ -338,7 +339,7 @@ async function readJsonOrDefault(filePath, fallback) {
   }
 }
 
-async function atomicWrite(filePath, value) {
+export async function atomicWrite(filePath, value) {
   const tempPath = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   await writeFile(tempPath, `${JSON.stringify(value, null, 2)}\n`, { mode: 0o600 });
   await rename(tempPath, filePath);

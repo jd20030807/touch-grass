@@ -28,6 +28,7 @@ import {
 } from '../src/engine.mjs';
 import { readPresenceSnapshot } from '../src/bridge.mjs';
 import { launchReminder, resolveReminderCommand } from '../src/launcher.mjs';
+import { rewardsAction } from '../src/rewards.mjs';
 
 function parseArgs(tokens) {
   const positionals = [];
@@ -560,6 +561,7 @@ Usage:
   touch-grass welcome-banner [--force] [--dry-run]
   touch-grass status [--json]
   touch-grass settings
+  touch-grass rewards
   touch-grass test [reminder-id] [--companion <id>] [--dry-run]
   touch-grass config get
   touch-grass config set <duration|companion|quiet-hours|enabled> <value>
@@ -600,6 +602,22 @@ async function main() {
   }
   if (command === 'monitor') {
     await monitor();
+    return;
+  }
+  if (command === 'rewards-action') {
+    print(await rewardsAction(positionals[0], {
+      receiptId: positionals[1],
+      itemId: positionals[2],
+      companionId: positionals[3]
+    }));
+    return;
+  }
+  if (command === 'rewards') {
+    const launch = resolveReminderCommand('file:///touch-grass-preview');
+    if (launch.mode !== 'native-helper' || !launch.rewardsReady) {
+      throw new Error('Open or update the macOS Touch Grass companion to use the treat shop.');
+    }
+    launchReminder({ id: 'rewards', variant: 'shop', title: 'Treat shop' });
     return;
   }
   if (command === 'settings') {

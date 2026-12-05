@@ -19,16 +19,20 @@ export function nativeHelperStatus(env = process.env, nowMs = Date.now()) {
   let helperVersion = null;
   let schedulerReady = false;
   let directAppTracking = false;
+  let rewardsReady = false;
+  let rewardsBusy = false;
   try {
     ready = nowMs - statSync(heartbeatPath).mtimeMs < 3_500;
     const heartbeat = JSON.parse(readFileSync(heartbeatPath, 'utf8'));
     if (typeof heartbeat.version === 'string') helperVersion = heartbeat.version;
     schedulerReady = heartbeat.schedulerReady === true;
     directAppTracking = heartbeat.directAppTracking === true;
+    rewardsReady = heartbeat.rewardsReady === true;
+    rewardsBusy = heartbeat.rewardsBusy === true;
   } catch {
     ready = ready && false;
   }
-  return { bridgePath, heartbeatPath, ready, helperVersion, schedulerReady, directAppTracking };
+  return { bridgePath, heartbeatPath, ready, helperVersion, schedulerReady, directAppTracking, rewardsReady, rewardsBusy };
 }
 
 function sessionKey(input, env, host) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0 - 2026-12-04
+
+- Answer Yes or No on each break reminder and earn one coin for each Yes.
+- Open the Treat Shop from the menu bar or the reminder. Buy a fish biscuit, water saucer, or yarn ball and use it with any of your companions.
+- Keep your coin balance and unused items on your Mac between sessions.
+
 ## 0.1.10 - 2026-09-28
 
 - Count Codex and Claude Desktop activity directly in the local companion, without requiring trusted lifecycle hooks

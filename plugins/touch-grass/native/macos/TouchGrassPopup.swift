@@ -5,6 +5,7 @@ import WebKit
 
 private struct ReminderRequest: Decodable {
     let url: String
+    let variant: String?
 }
 
 private struct SessionLease: Decodable {
@@ -98,15 +99,41 @@ private enum PresenceDetector {
 }
 
 @MainActor
-final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler {
+private final class ReminderPanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
+@MainActor
+final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandler, WKScriptMessageHandlerWithReply {
     private var panel: NSPanel?
     private var webView: WKWebView?
+    private var statusItem: NSStatusItem?
+    private var popupVariant = ""
+    private var claimReceipt: String?
+    private var previewReminderURL: URL?
+    private var rewardsInFlight = false
     private var pollTimer: Timer?
     private var heartbeatTimer: Timer?
     private var presenceTimer: Timer?
     private var schedulerTimer: Timer?
     private var schedulerProcess: Process?
     private var isTerminating = false
+
+    private let previewMode: Bool = {
+        let environment = ProcessInfo.processInfo.environment
+        return environment["TOUCH_GRASS_REWARDS_PREVIEW"] == "1"
+            && !(environment["TOUCH_GRASS_BRIDGE_DIR"] ?? "").isEmpty
+            && !(environment["TOUCH_GRASS_HOME"] ?? "").isEmpty
+    }()
+
+    private var rewardsBusy: Bool { popupVariant == "shop" || rewardsInFlight }
+
+    private var bundledReminderPage: URL? {
+        guard let script = Bundle.main.infoDictionary?["TouchGrassMonitorScript"] as? String,
+              !script.isEmpty else { return nil }
+        return URL(fileURLWithPath: script).deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("ui/reminder.html")
+    }
 
     private let helperInstanceId = UUID().uuidString
     private var stretchId = UUID().uuidString
@@ -163,9 +190,11 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
                 withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700]
             )
-            ensureScheduler()
+            if !previewMode {
+                ensureScheduler()
+                samplePresence()
+            }
             writeHeartbeat()
-            samplePresence()
         } catch {
             presentStartupError(error.localizedDescription)
             return
@@ -185,20 +214,23 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             userInfo: nil,
             repeats: true
         )
-        presenceTimer = Timer.scheduledTimer(
-            timeInterval: 5,
-            target: self,
-            selector: #selector(samplePresence),
-            userInfo: nil,
-            repeats: true
-        )
-        schedulerTimer = Timer.scheduledTimer(
-            timeInterval: 10,
-            target: self,
-            selector: #selector(ensureScheduler),
-            userInfo: nil,
-            repeats: true
-        )
+        if !previewMode {
+            presenceTimer = Timer.scheduledTimer(
+                timeInterval: 5,
+                target: self,
+                selector: #selector(samplePresence),
+                userInfo: nil,
+                repeats: true
+            )
+            schedulerTimer = Timer.scheduledTimer(
+                timeInterval: 10,
+                target: self,
+                selector: #selector(ensureScheduler),
+                userInfo: nil,
+                repeats: true
+            )
+        }
+        setUpMenu()
         checkForReminder()
     }
 
@@ -246,6 +278,8 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             "version": Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "unknown",
             "schedulerReady": schedulerProcess?.isRunning == true,
             "directAppTracking": true,
+            "rewardsReady": bundledReminderPage != nil,
+            "rewardsBusy": rewardsBusy,
             "updatedAt": ISO8601DateFormatter().string(from: Date())
         ]
         guard let data = try? JSONSerialization.data(withJSONObject: heartbeat) else { return }
@@ -362,6 +396,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     }
 
     @objc private func checkForReminder() {
+        guard !rewardsBusy else { return }
         guard let data = try? Data(contentsOf: requestURL) else { return }
         try? FileManager.default.removeItem(at: requestURL)
         guard
@@ -370,7 +405,57 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             url.isFileURL,
             isReminderPage(url)
         else { return }
-        showReminder(url)
+        let variant = request.variant ?? ""
+        if ["reminder", "preview", "shop"].contains(variant),
+           let localPage = bundledReminderPage,
+           FileManager.default.fileExists(atPath: localPage.path),
+           var components = URLComponents(url: localPage, resolvingAgainstBaseURL: false) {
+            // Always use the helper's own UI for the rewards bridge. The
+            // installed plugin may be calling from a different checkout.
+            components.percentEncodedQuery = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+            if let localURL = components.url {
+                if previewMode && variant == "preview" { previewReminderURL = localURL }
+                showReminder(localURL, variant: variant)
+                return
+            }
+        }
+        showReminder(url, variant: "")
+    }
+
+    private func setUpMenu() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        let label = previewMode ? "Touch Grass Preview" : "Touch Grass"
+        item.button?.image = NSImage(systemSymbolName: previewMode ? "leaf.circle" : "leaf", accessibilityDescription: label)
+        item.button?.toolTip = label
+        let menu = NSMenu()
+        let shop = NSMenuItem(title: "Treat Shop…", action: #selector(openShop), keyEquivalent: "")
+        shop.target = self
+        menu.addItem(shop)
+        if previewMode {
+            let replay = NSMenuItem(title: "Show Test Reminder", action: #selector(replayPreview), keyEquivalent: "")
+            replay.target = self
+            menu.addItem(replay)
+            menu.addItem(.separator())
+            let quit = NSMenuItem(title: "Quit Touch Grass Preview", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            quit.target = NSApp
+            menu.addItem(quit)
+        }
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc private func replayPreview() {
+        guard !rewardsInFlight, let url = previewReminderURL else { return }
+        showReminder(url, variant: "preview")
+    }
+
+    @objc private func openShop() {
+        guard !rewardsInFlight, let url = bundledReminderPage else { return }
+        if popupVariant == "shop" {
+            panel?.orderFrontRegardless()
+            return
+        }
+        showReminder(url, variant: "shop")
     }
 
     // The queue directory is user-only, so this crosses no privilege boundary,
@@ -385,18 +470,31 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             && FileManager.default.fileExists(atPath: standardized.path)
     }
 
-    private func showReminder(_ url: URL) {
+    private func showReminder(_ url: URL, variant: String) {
         closeReminder()
+        popupVariant = variant
+        let canClaim = variant == "reminder" || variant == "preview"
+        claimReceipt = canClaim ? UUID().uuidString : nil
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "touchGrass")
+        if !variant.isEmpty {
+            let mode = variant == "shop" ? "shop" : "earn"
+            let linger = previewMode && variant == "preview"
+            configuration.userContentController.addUserScript(WKUserScript(
+                source: "window.touchGrassPopup = { mode: '\(mode)', linger: \(linger) };",
+                injectionTime: .atDocumentStart,
+                forMainFrameOnly: true
+            ))
+            configuration.userContentController.addScriptMessageHandler(self, contentWorld: .page, name: "touchGrassRewards")
+        }
 
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.setValue(false, forKey: "drawsBackground")
 
-        let width: CGFloat = 414
-        let height: CGFloat = 124
+        let width: CGFloat = variant == "shop" ? 434 : 414
+        let height: CGFloat = variant == "shop" ? 402 : (variant.isEmpty ? 124 : 152)
         let visibleFrame = NSScreen.main?.visibleFrame
             ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
         let frame = NSRect(
@@ -406,7 +504,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             height: height
         )
 
-        let panel = NSPanel(
+        let panel = ReminderPanel(
             contentRect: frame,
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
@@ -416,6 +514,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.hidesOnDeactivate = false
         panel.isMovableByWindowBackground = true
+        panel.becomesKeyOnlyIfNeeded = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
@@ -430,21 +529,122 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         // than the banner ever needs.
         webView.loadFileURL(url, allowingReadAccessTo: FileManager.default.homeDirectoryForCurrentUser)
         panel.orderFrontRegardless()
+        writeHeartbeat()
     }
 
     private func closeReminder() {
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "touchGrass")
+        webView?.configuration.userContentController.removeScriptMessageHandler(forName: "touchGrassRewards", contentWorld: .page)
         panel?.orderOut(nil)
         panel?.close()
         panel = nil
         webView = nil
+        popupVariant = ""
+        claimReceipt = nil
+        writeHeartbeat()
     }
 
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage
     ) {
-        if message.name == "touchGrass" { closeReminder() }
+        guard message.name == "touchGrass", message.frameInfo.isMainFrame,
+              message.webView === webView, !rewardsInFlight else { return }
+        if message.body as? String == "open-shop", let page = bundledReminderPage,
+           var shopURL = URLComponents(url: page, resolvingAgainstBaseURL: false) {
+            // Keep the reminder's companion selected on entering the shop.
+            shopURL.percentEncodedQuery = message.frameInfo.request.url.flatMap {
+                URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+            }
+            if let url = shopURL.url { showReminder(url, variant: "shop") }
+        }
+        if message.body as? String == "close" { closeReminder() }
+    }
+
+    func userContentController(
+        _ userContentController: WKUserContentController,
+        didReceive message: WKScriptMessage,
+        replyHandler: @escaping (Any?, String?) -> Void
+    ) {
+        guard message.name == "touchGrassRewards", message.frameInfo.isMainFrame,
+              let source = message.webView, source === webView, !rewardsInFlight,
+              let body = message.body as? [String: String], let action = body["action"] else {
+            replyHandler(nil, "Try again in a moment.")
+            return
+        }
+
+        let arguments: [String]
+        switch action {
+        case "claim":
+            guard let claimReceipt else {
+                replyHandler(nil, "This reminder cannot earn a coin.")
+                return
+            }
+            arguments = ["claim", claimReceipt]
+        case "shop" where popupVariant == "shop":
+            arguments = ["shop"]
+        case "purchase" where popupVariant == "shop", "use" where popupVariant == "shop":
+            guard let key = body["receiptId"], let id = UUID(uuidString: key),
+                  let item = body["itemId"], ["biscuit", "saucer", "yarn"].contains(item) else {
+                replyHandler(nil, "Choose an item and a companion to continue.")
+                return
+            }
+            if action == "use" {
+                guard let companion = body["companionId"],
+                      companion.range(of: "^[a-z0-9][a-z0-9-]{0,47}$", options: .regularExpression) != nil else {
+                    replyHandler(nil, "Choose a companion to continue.")
+                    return
+                }
+                arguments = [action, id.uuidString, item, companion]
+            } else {
+                arguments = [action, id.uuidString, item]
+            }
+        default:
+            replyHandler(nil, "That action is unavailable.")
+            return
+        }
+
+        runRewards(arguments, replyHandler: replyHandler)
+    }
+
+    private func runRewards(_ arguments: [String], replyHandler: @escaping (Any?, String?) -> Void) {
+        guard let nodePath = Bundle.main.infoDictionary?["TouchGrassNodeExecutable"] as? String,
+              let script = Bundle.main.infoDictionary?["TouchGrassMonitorScript"] as? String else {
+            replyHandler(nil, "The treat shop could not connect to Touch Grass.")
+            return
+        }
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: nodePath)
+        process.arguments = [script, "rewards-action"] + arguments
+        process.standardOutput = output
+        process.standardError = FileHandle.nullDevice
+        rewardsInFlight = true
+        writeHeartbeat()
+        // Reading off the main thread also drains replies larger than the pipe buffer.
+        let reader = output.fileHandleForReading
+        do {
+            try process.run()
+            DispatchQueue.global(qos: .userInitiated).async {
+                let data = reader.readDataToEndOfFile()
+                process.waitUntilExit()
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.rewardsInFlight = false
+                    self.writeHeartbeat()
+                    if process.terminationStatus == 0,
+                       let response = try? JSONSerialization.jsonObject(with: data) {
+                        replyHandler(response, nil)
+                    } else {
+                        replyHandler(nil, "Couldn’t save that. Try again.")
+                    }
+                }
+            }
+        } catch {
+            rewardsInFlight = false
+            writeHeartbeat()
+            replyHandler(nil, "Couldn’t connect to the treat shop. Try again.")
+        }
     }
 
     private func presentStartupError(_ message: String) {

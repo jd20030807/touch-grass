@@ -114,8 +114,8 @@ test('popup is constrained to a notification-sized banner', async () => {
   ]);
   assert.match(css, /width: min\(100%, 394px\)/);
   assert.match(css, /min-height: 104px/);
-  assert.match(swift, /let width: CGFloat = 414/);
-  assert.match(swift, /let height: CGFloat = 124/);
+  assert.match(swift, /let width: CGFloat = variant == "shop" \? 434 : 414/);
+  assert.match(swift, /let height: CGFloat = variant == "shop" \? 402 : \(variant\.isEmpty \? 124 : 152\)/);
 });
 
 test('hook commands stay inside the installed plugin root', async () => {

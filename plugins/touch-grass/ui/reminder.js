@@ -19,10 +19,13 @@
   }
 
   const payload = decodePayload();
+  const popup = window.touchGrassPopup;
+  const native = window.webkit?.messageHandlers;
+  const rewardAction = (action, fields = {}) => native.touchGrassRewards.postMessage({ action, ...fields });
 
   function closeReminder() {
-    if (window.webkit?.messageHandlers?.touchGrass) {
-      window.webkit.messageHandlers.touchGrass.postMessage('close');
+    if (native?.touchGrass) {
+      native.touchGrass.postMessage('close');
       return;
     }
     window.close();
@@ -38,6 +41,12 @@
   const placeholder = document.querySelector('#placeholder');
   const close = document.querySelector('#close');
   const progress = document.querySelector('#progress');
+
+  if (popup?.mode === 'shop') {
+    banner.hidden = true;
+    void openShop();
+    return;
+  }
 
   title.textContent = payload.title;
   message.textContent = payload.message;
@@ -83,15 +92,220 @@
     pet.addEventListener('error', showFallback);
   } else showFallback();
 
+  let timer;
+  function startTimer(duration) {
+    progress.hidden = false;
+    progress.style.setProperty('--duration', `${duration}s`);
+    timer = window.setTimeout(closeReminder, duration * 1000);
+  }
+
+  function stopTimer() {
+    window.clearTimeout(timer);
+    progress.hidden = true;
+  }
+
   const duration = Math.max(5, Number(payload.durationSeconds) || 18);
-  progress.style.setProperty('--duration', `${duration}s`);
-  const timer = window.setTimeout(closeReminder, duration * 1000);
+  if (popup?.linger) stopTimer();
+  else startTimer(duration);
 
   close.addEventListener('click', () => {
-    window.clearTimeout(timer);
+    if (close.disabled) return;
+    stopTimer();
     closeReminder();
   });
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') close.click();
   });
+
+  if (!popup) return;
+  const questions = {
+    water: 'Did you drink some water?',
+    eyes: 'Did you rest your eyes?',
+    stretch: 'Did you stretch?',
+    walk: 'Did you take a walk?',
+    snack: 'Did you have a snack?',
+    lunch: 'Did you have lunch?',
+    dinner: 'Did you have dinner?',
+    'bedtime-wind-down': 'Did you start winding down?',
+    bedtime: 'Are you calling it a night?'
+  };
+  const yes = document.querySelector('#yes');
+  const no = document.querySelector('#no');
+  const shopLink = document.querySelector('#open-shop');
+  const feedback = document.querySelector('#reminder-feedback');
+  banner.classList.add('banner--interactive');
+  document.querySelector('#follow-up').hidden = false;
+  const question = document.querySelector('#follow-up-question');
+  question.textContent = questions[payload.eventId] ?? 'Did you take a break?';
+  no.addEventListener('click', () => close.click());
+  shopLink.addEventListener('click', () => native.touchGrass.postMessage('open-shop'));
+  yes.addEventListener('click', async () => {
+    yes.disabled = no.disabled = close.disabled = true;
+    feedback.hidden = true;
+    stopTimer();
+    try {
+      const { balance } = await rewardAction('claim');
+      question.textContent = `+1 coin · ${coinLabel(balance)} in your wallet`;
+      feedback.hidden = true;
+      yes.hidden = no.hidden = true;
+      shopLink.hidden = false;
+      // Keep the controls available after earning a coin, without leaving the
+      // reminder on screen indefinitely.
+      if (!popup.linger) startTimer(12);
+    } catch (error) {
+      feedback.textContent = error.message || 'Couldn’t save your coin. Try again.';
+      feedback.hidden = false;
+      yes.disabled = no.disabled = false;
+      if (!popup.linger) startTimer(duration);
+    } finally {
+      close.disabled = false;
+    }
+  });
+
+  function coinLabel(number) {
+    return `${number} ${number === 1 ? 'coin' : 'coins'}`;
+  }
+
+  function propUrl(item) {
+    return new URL(`../assets/rewards/${item.id}.svg`, location.href).href;
+  }
+
+  async function openShop() {
+    const shop = document.querySelector('#shop');
+    const dismiss = document.querySelector('#shop-close');
+    const balance = document.querySelector('#balance');
+    const earned = document.querySelector('#earned');
+    const picker = document.querySelector('#companion');
+    const shopPet = document.querySelector('#shop-pet');
+    const prop = document.querySelector('#shop-prop');
+    const shelf = document.querySelector('#shelf');
+    const status = document.querySelector('#shop-status');
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let receipt;
+    let busy = false;
+    let effectTimer;
+    let shopData;
+
+    shop.hidden = false;
+    dismiss.addEventListener('click', closeReminder);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') closeReminder();
+    });
+    shopPet.addEventListener('error', () => { shopPet.hidden = true; });
+
+    const selectedCompanion = () => shopData.companions.find(({ id }) => id === picker.value);
+
+    function showCompanion(item) {
+      const companion = selectedCompanion();
+      const animation = item && companion?.animations[item.id];
+      const url = reducedMotion.matches ? companion?.portraitUrl : animation || companion?.idleUrl;
+      shopPet.hidden = !url;
+      shopPet.alt = companion?.name ?? '';
+      if (url) shopPet.src = url;
+      const overlay = item && item.id !== 'saucer' ? item : null;
+      prop.hidden = !overlay;
+      if (overlay) prop.src = propUrl(overlay);
+    }
+
+    function setWallet(totals) {
+      Object.assign(shopData, totals);
+      balance.textContent = coinLabel(shopData.balance);
+      earned.textContent = `${coinLabel(shopData.earned)} earned from breaks`;
+    }
+
+    async function applyItem(action, item, button) {
+      if (busy) return;
+      window.clearTimeout(effectTimer);
+      showCompanion();
+      const companion = selectedCompanion();
+      const signature = action === 'purchase' ? `buy:${item.id}` : `use:${item.id}:${companion?.id}`;
+      if (receipt?.signature !== signature) receipt = { signature, id: crypto.randomUUID() };
+      busy = true;
+      picker.disabled = true;
+      for (const control of shelf.querySelectorAll('button')) control.disabled = true;
+      status.textContent = action === 'purchase' ? 'Buying your treat…' : 'Getting your treat ready…';
+      try {
+        setWallet(await rewardAction(action, { receiptId: receipt.id, itemId: item.id, companionId: companion?.id ?? '' }));
+        receipt = null;
+        if (action === 'purchase') {
+          status.textContent = `${item.name} is yours. Use it now or save it for later.`;
+        } else {
+          showCompanion(item);
+          status.textContent = item.id === 'yarn'
+            ? `${companion.name} is playing with the yarn ball.`
+            : item.id === 'saucer'
+              ? `You served ${companion.name} some water.`
+              : `You gave ${companion.name} a fish biscuit.`;
+          effectTimer = window.setTimeout(() => showCompanion(), 4200);
+        }
+      } catch (error) {
+        status.textContent = error.message || 'Try that again.';
+      } finally {
+        busy = false;
+        picker.disabled = false;
+        renderShelf();
+        const focusTarget = document.getElementById(button.id);
+        if (focusTarget && !focusTarget.disabled) focusTarget.focus();
+        else if (action === 'purchase') document.getElementById(`use-${item.id}`)?.focus();
+        else picker.focus();
+      }
+    }
+
+    function renderShelf() {
+      const items = shopData.catalog.map((item) => {
+        const row = document.createElement('li');
+        row.className = 'shelf__item';
+        const image = document.createElement('img');
+        image.className = 'shelf__art';
+        image.alt = '';
+        image.src = propUrl(item);
+        const details = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = item.name;
+        const cost = document.createElement('small');
+        const owned = shopData.inventory[item.id] ?? 0;
+        cost.textContent = `${coinLabel(item.coins)} · ${owned} owned`;
+        details.append(name, cost);
+        const buy = document.createElement('button');
+        buy.id = `purchase-${item.id}`;
+        buy.type = 'button';
+        buy.className = 'pill';
+        buy.textContent = 'Buy';
+        buy.setAttribute('aria-label', `Buy ${item.name} for ${coinLabel(item.coins)}`);
+        buy.disabled = shopData.balance < item.coins;
+        buy.addEventListener('click', () => void applyItem('purchase', item, buy));
+        const use = document.createElement('button');
+        use.id = `use-${item.id}`;
+        use.type = 'button';
+        use.className = 'pill pill--yes';
+        use.textContent = item.verb;
+        use.setAttribute('aria-label', `${item.verb} · ${item.name}`);
+        use.disabled = owned === 0 || !selectedCompanion();
+        use.addEventListener('click', () => void applyItem('use', item, use));
+        row.append(image, details, buy, use);
+        return row;
+      });
+      shelf.replaceChildren(...items);
+    }
+
+    try {
+      shopData = await rewardAction('shop');
+      for (const companion of shopData.companions) {
+        picker.add(new Option(companion.name, companion.id, false, companion.selected || companion.id === payload.companionId));
+      }
+      if (shopData.companions.some(({ id }) => id === payload.companionId)) picker.value = payload.companionId;
+      picker.disabled = shopData.companions.length === 0;
+      picker.addEventListener('change', () => {
+        window.clearTimeout(effectTimer);
+        showCompanion();
+        renderShelf();
+      });
+      setWallet(shopData);
+      showCompanion();
+      renderShelf();
+      status.textContent = 'Tap Yes on any break reminder to earn 1 coin.';
+    } catch (error) {
+      status.textContent = error.message || 'Couldn’t open the treat shop. Close it and try again.';
+    }
+  }
 })();

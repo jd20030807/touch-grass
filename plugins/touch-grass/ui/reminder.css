@@ -27,6 +27,8 @@ body {
 }
 
 button { font: inherit; }
+[hidden] { display: none !important; }
+button:focus-visible, select:focus-visible { outline: 2px solid #397b92; outline-offset: 2px; }
 
 .stage {
   min-height: 100%;
@@ -230,6 +232,117 @@ h1 {
 
 .banner--welcome .progress { left: 124px; }
 
+.coin { display: inline-block; width: 16px; height: 16px; vertical-align: middle; }
+.banner--interactive { min-height: 130px; }
+.banner--interactive .copy { padding-block: 8px; }
+.follow-up { margin-top: 7px; }
+.follow-up__question {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--ink-soft);
+  font-size: 10px;
+  line-height: 1.15;
+}
+.follow-up__actions { display: flex; align-items: center; gap: 6px; }
+.pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 2px 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.pill:enabled:hover { background: #edf1e9; }
+.pill:disabled { opacity: .45; cursor: default; }
+.pill--yes { background: var(--sage-soft); }
+.pill--yes span { color: #70501e; }
+.pill--yes .coin { width: 14px; height: 14px; }
+.pill--shop { color: #405f48; }
+.feedback { margin: 4px 0 0; font-size: 10px; color: #685128; line-height: 1.15; }
+
+.shop {
+  width: min(100%, 414px);
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--cloud);
+  box-shadow: 0 12px 30px rgba(31, 43, 34, .18), 0 2px 8px rgba(31, 43, 34, .08);
+}
+.shop__header { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-right: 33px; }
+.shop__header h1 { font-size: 21px; }
+.shop__header .close { top: -1px; right: -4px; }
+.wallet {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 7px;
+  border-radius: 8px;
+  background: #f6edda;
+  color: #695020;
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  font-weight: 680;
+  white-space: nowrap;
+}
+.companion {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  margin: 12px 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: var(--sage-soft);
+}
+.companion__scene { position: relative; height: 91px; }
+.companion__scene::before {
+  position: absolute;
+  right: 29px;
+  bottom: 7px;
+  left: 21px;
+  height: 12px;
+  border-radius: 50%;
+  background: #6f866d26;
+  content: "";
+}
+.companion__pet { position: absolute; inset: 3px auto 3px 12px; width: 103px; height: 85px; object-fit: contain; object-position: center bottom; }
+.companion__prop { position: absolute; right: 22px; bottom: 7px; width: 35px; height: 35px; animation: arrive .24s ease both; }
+.companion__copy { min-width: 0; padding-right: 14px; }
+.companion__copy label { display: block; margin-bottom: 3px; font-size: 11px; font-weight: 640; }
+.companion__copy select {
+  width: 100%;
+  max-width: 156px;
+  min-height: 25px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--cloud);
+  color: var(--ink);
+  font-size: 12px;
+}
+.companion__copy p { margin: 6px 0 0; color: var(--ink-soft); font-size: 11px; }
+.shelf { margin: 0; padding: 0; list-style: none; }
+.shelf__item {
+  display: grid;
+  grid-template-columns: 37px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 7px;
+  min-height: 53px;
+  border-bottom: 1px solid var(--line);
+}
+.shelf__art { width: 34px; height: 34px; }
+.shelf__item strong { display: block; font-size: 12px; }
+.shelf__item small { color: var(--ink-soft); font-size: 10.5px; font-variant-numeric: tabular-nums; }
+.shelf__item .pill { min-width: 56px; }
+.shop__status { min-height: 15px; margin: 9px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.3; }
+
 ::selection {
   background: #d8e5d3;
   color: var(--ink);
@@ -246,6 +359,6 @@ h1 {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .banner { animation: none; }
+  .banner, .companion__prop { animation: none; }
   .close { transition: none; }
 }

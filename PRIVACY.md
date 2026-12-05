@@ -13,3 +13,5 @@ The private temporary bridge stores only optional session availability and an ag
 - Development override: `TOUCH_GRASS_HOME=/path/to/folder`
 
 There is no settings server or hosted control panel. On macOS, the local scheduler writes one reminder request to a user-private directory under the system temporary folder. The native companion consumes that request and displays bundled UI files plus the selected local cat animation. Personal cat files never leave the computer. Optional session leases expire, and a longer period without engagement starts a new aggregate coding stretch.
+
+The treat shop stores your coin totals, purchased item counts, and a small buffer of anonymous action IDs in the same local data directory. The action IDs make retrying safe. They are not attached to reminders, response times, or a companion. Dismissing a reminder or answering No does not write to the wallet.

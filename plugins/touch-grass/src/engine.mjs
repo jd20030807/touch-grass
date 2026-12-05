@@ -325,7 +325,10 @@ export async function tickActivity(options = {}) {
     }
     const companions = await availableCompanions(config);
     const companion = chooseCompanion(companions, config, options.random ?? Math.random);
-    const payload = await toPayload(reminder, companion, config.reminderDurationSeconds, candidate.presentation, config);
+    const payload = {
+      ...await toPayload(reminder, companion, config.reminderDurationSeconds, candidate.presentation, config),
+      variant: 'reminder'
+    };
 
     // Show the banner before recording it as delivered. If the popup companion
     // is not running — after a restart, say — the reminder stays due instead of
@@ -417,7 +420,10 @@ export async function previewReminder(id, options = {}) {
       message: reminder.stages?.bedtime?.message
     };
   }
-  return toPayload(reminder, companion, config.reminderDurationSeconds, presentation, config);
+  return {
+    ...await toPayload(reminder, companion, config.reminderDurationSeconds, presentation, config),
+    variant: 'preview'
+  };
 }
 
 export async function statusSnapshot(env = process.env, nowMs = Date.now()) {

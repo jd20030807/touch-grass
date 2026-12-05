@@ -96,6 +96,12 @@ To see your current routine, ask:
 
 > What are my Touch Grass reminders?
 
+## Treat shop
+
+Tap **Yes** on a reminder when you take the break to earn one coin. Tap **No** or dismiss the reminder to pass. Open the **Treat Shop** from the leaf in your Mac’s menu bar, or from the banner after earning a coin.
+
+Spend coins on a fish biscuit, a water saucer, or a yarn ball. You can save an item for later or pick a companion and use it right away. The shop works with the included companions and any companion you’ve added. Your coins and items live on your Mac.
+
 ## Using Codex and Claude Code together
 
 Once the local companion is installed, it recognizes both Codex and Claude Desktop. Switching between them keeps one shared coding stretch, and closing either app pauses its contribution until you reopen it.

@@ -110,10 +110,14 @@ export function launchReminder(payload, options = {}) {
       if (!command.ready) {
         throw new Error('The Touch Grass popup helper is not running. Open “Touch Grass.app” once, then try again.');
       }
+      if (payload.variant === 'reminder' && command.rewardsBusy) {
+        throw new Error('The Touch Grass treat shop is open.');
+      }
       mkdirSync(command.bridgePath, { recursive: true, mode: 0o700 });
       const requestPath = path.join(command.bridgePath, 'reminder.json');
       const temporaryPath = `${requestPath}.${process.pid}.${randomUUID()}.tmp`;
-      writeFileSync(temporaryPath, `${JSON.stringify({ url, createdAt: new Date().toISOString() })}\n`, { mode: 0o600 });
+      const request = { url, variant: payload.variant, createdAt: new Date().toISOString() };
+      writeFileSync(temporaryPath, `${JSON.stringify(request)}\n`, { mode: 0o600 });
       renameSync(temporaryPath, requestPath);
     }
   } else launch(command, dryRun);
