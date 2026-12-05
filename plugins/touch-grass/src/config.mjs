@@ -53,6 +53,7 @@ const DEFAULT_STATE = Object.freeze({
   activeMsByReminder: {},
   presenceCursor: null,
   deliveredOccurrences: [],
+  pendingReward: null,
   lastReminderAt: null,
   lastReminderAtById: {},
   lastReminderId: null,
@@ -321,6 +322,10 @@ function normalizeState(input = {}) {
       (Array.isArray(input.deliveredOccurrences) ? input.deliveredOccurrences : [])
         .filter((value) => typeof value === 'string' && value.length <= 100)
     )].slice(-64),
+    pendingReward: typeof input.pendingReward?.receiptId === 'string'
+      && Number.isSafeInteger(input.pendingReward?.expiresAt)
+      ? { receiptId: input.pendingReward.receiptId, expiresAt: input.pendingReward.expiresAt }
+      : null,
     lastReminderAt: typeof input.lastReminderAt === 'string' ? input.lastReminderAt : null,
     lastReminderAtById: cleanStringMap(input.lastReminderAtById),
     lastReminderId: typeof input.lastReminderId === 'string' ? input.lastReminderId : null,

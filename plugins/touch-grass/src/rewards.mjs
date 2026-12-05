@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { PLUGIN_ROOT, atomicWrite, loadConfig, pathExists, readJsonOrDefault, withDataLock } from './config.mjs';
+import { PLUGIN_ROOT, atomicWrite, loadConfig, loadState, pathExists, readJsonOrDefault, withDataLock } from './config.mjs';
 import { availableCompanions } from './engine.mjs';
 
 const catalog = [
@@ -38,7 +38,7 @@ async function shopCompanions(env) {
 
 export async function rewardsAction(action, args = {}, env = process.env) {
   if (!['shop', 'claim', 'purchase', 'use'].includes(action)) throw new Error('Unknown rewards action.');
-  if (action !== 'shop' && !/^[a-f\d-]{36}$/i.test(args.receiptId ?? '')) {
+  if (action !== 'shop' && !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(args.receiptId ?? '')) {
     throw new Error('Invalid rewards receipt.');
   }
   const item = catalog.find(({ id }) => id === args.itemId);
@@ -57,10 +57,16 @@ export async function rewardsAction(action, args = {}, env = process.env) {
     if (receipt && (receipt.action !== action || receipt.itemId !== item?.id)) {
       throw new Error('That action has already been used.');
     }
-    if (action !== 'shop' && !receipt) {
+    const repeatedClaim = action === 'claim' && wallet.lastClaimReceipt === args.receiptId;
+    if (action !== 'shop' && !receipt && !repeatedClaim) {
       if (action === 'claim') {
+        const { pendingReward } = await loadState(env);
+        if (pendingReward?.receiptId !== args.receiptId || Date.now() >= pendingReward.expiresAt) {
+          throw new Error('That reminder can no longer earn a coin. Tap Yes on your next scheduled reminder.');
+        }
         wallet.balance += 1;
         wallet.earned += 1;
+        wallet.lastClaimReceipt = args.receiptId;
       } else if (action === 'purchase') {
         if (wallet.balance < item.coins) throw new Error('You need more coins for that.');
         wallet.balance -= item.coins;

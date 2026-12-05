@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, mkdir, readFile, rm, unlink, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,36 @@ function run(args, home, env = {}) {
     encoding: 'utf8'
   });
 }
+
+test('the wallet command accepts claims only from the running popup helper', async (t) => {
+  const home = await mkdtemp(path.join(os.tmpdir(), 'touch-grass-wallet-cli-'));
+  t.after(() => rm(home, { recursive: true, force: true }));
+  const bridge = path.join(home, 'bridge');
+  await mkdir(bridge);
+  const receiptId = randomUUID();
+  await writeFile(path.join(bridge, 'helper.json'), JSON.stringify({
+    pid: process.pid + 1, rewardsReady: true
+  }));
+  await writeFile(path.join(home, 'state.json'), JSON.stringify({
+    pendingReward: { receiptId, expiresAt: Date.now() + 30_000 }
+  }));
+  const args = ['rewards-action', 'claim', receiptId];
+  const env = { TOUCH_GRASS_BRIDGE_DIR: bridge };
+  const result = run(args, home, env);
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /Tap Yes on a scheduled Touch Grass reminder/);
+  await assert.rejects(readFile(path.join(home, 'rewards.json')), { code: 'ENOENT' });
+
+  // The test process stands in for the helper and starts its direct child.
+  await writeFile(path.join(bridge, 'helper.json'), JSON.stringify({
+    pid: process.pid, rewardsReady: true
+  }));
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const fromHelper = run(args, home, env);
+    assert.equal(fromHelper.status, 0, fromHelper.stderr);
+    assert.equal(JSON.parse(fromHelper.stdout).balance, 1);
+  }
+});
 
 test('settings teaches conversational phrases without exposing internal fields', async () => {
   const home = await mkdtemp(path.join(os.tmpdir(), 'touch-grass-cli-'));

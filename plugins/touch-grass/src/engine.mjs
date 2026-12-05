@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -273,6 +274,7 @@ export async function tickActivity(options = {}) {
     const config = await loadConfig(env);
     const state = await loadState(env);
     const now = new Date(nowMs);
+    if (state.pendingReward && state.pendingReward.expiresAt <= nowMs) state.pendingReward = null;
     const reminders = await availableReminders(config);
     const presence = await readPresenceSnapshot(env, nowMs);
     const progress = applyPresenceProgress(reminders, state, presence);
@@ -334,8 +336,13 @@ export async function tickActivity(options = {}) {
     // is not running — after a restart, say — the reminder stays due instead of
     // being marked delivered and silently lost.
     if (options.deliver) {
+      const receiptId = randomUUID();
       try {
-        await options.deliver(payload);
+        await options.deliver(payload, { rewardReceipt: receiptId });
+        state.pendingReward = {
+          receiptId,
+          expiresAt: nowMs + (config.reminderDurationSeconds + 10) * 1000
+        };
       } catch (error) {
         await saveState(state, env);
         return { due: false, reason: 'popup-unavailable', error: error.message, config, state, presence };

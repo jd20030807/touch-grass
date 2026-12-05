@@ -21,6 +21,7 @@ export function nativeHelperStatus(env = process.env, nowMs = Date.now()) {
   let directAppTracking = false;
   let rewardsReady = false;
   let rewardsBusy = false;
+  let helperPid = null;
   try {
     ready = nowMs - statSync(heartbeatPath).mtimeMs < 3_500;
     const heartbeat = JSON.parse(readFileSync(heartbeatPath, 'utf8'));
@@ -29,10 +30,11 @@ export function nativeHelperStatus(env = process.env, nowMs = Date.now()) {
     directAppTracking = heartbeat.directAppTracking === true;
     rewardsReady = heartbeat.rewardsReady === true;
     rewardsBusy = heartbeat.rewardsBusy === true;
+    if (Number.isSafeInteger(heartbeat.pid) && heartbeat.pid > 1) helperPid = heartbeat.pid;
   } catch {
     ready = ready && false;
   }
-  return { bridgePath, heartbeatPath, ready, helperVersion, schedulerReady, directAppTracking, rewardsReady, rewardsBusy };
+  return { bridgePath, heartbeatPath, ready, helperVersion, schedulerReady, directAppTracking, rewardsReady, rewardsBusy, helperPid };
 }
 
 function sessionKey(input, env, host) {

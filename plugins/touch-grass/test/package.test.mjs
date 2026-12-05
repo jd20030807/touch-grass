@@ -206,6 +206,12 @@ test('native helper bridge receives a local reminder request only when its heart
     assert.equal(result.mode, 'native-helper');
     assert.match(request.url, /^file:/);
     assert.match(request.url, /reminder\.html/);
+    const rewardReceipt = '50570279-4540-4510-93d1-58ef563fb691';
+    const payload = { id: 'water', title: 'Water', message: 'Sip.', durationSeconds: 18 };
+    launchReminder({ ...payload, variant: 'preview' }, { env, rewardReceipt });
+    assert.equal(JSON.parse(await readFile(path.join(bridgePath, 'reminder.json'), 'utf8')).rewardReceipt, undefined);
+    launchReminder({ ...payload, variant: 'reminder' }, { env, rewardReceipt });
+    assert.equal(JSON.parse(await readFile(path.join(bridgePath, 'reminder.json'), 'utf8')).rewardReceipt, rewardReceipt);
   } finally {
     await rm(bridgePath, { recursive: true, force: true });
   }

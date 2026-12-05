@@ -26,7 +26,7 @@ import {
   statusSnapshot,
   tickActivity
 } from '../src/engine.mjs';
-import { readPresenceSnapshot } from '../src/bridge.mjs';
+import { nativeHelperStatus, readPresenceSnapshot } from '../src/bridge.mjs';
 import { launchReminder, resolveReminderCommand } from '../src/launcher.mjs';
 import { rewardsAction } from '../src/rewards.mjs';
 
@@ -470,7 +470,7 @@ async function doctor() {
     activityTrackingReady,
     missingAssets,
     reminderWindow: launch,
-    state
+    state: { ...state, pendingReward: undefined }
   });
 }
 
@@ -605,6 +605,10 @@ async function main() {
     return;
   }
   if (command === 'rewards-action') {
+    const helper = nativeHelperStatus();
+    if (!helper.ready || !helper.rewardsReady || helper.helperPid !== process.ppid) {
+      throw new Error('Tap Yes on a scheduled Touch Grass reminder to earn a coin. Wallet changes are only available in the popup.');
+    }
     print(await rewardsAction(positionals[0], {
       receiptId: positionals[1],
       itemId: positionals[2],

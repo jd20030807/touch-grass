@@ -117,6 +117,9 @@ export function launchReminder(payload, options = {}) {
       const requestPath = path.join(command.bridgePath, 'reminder.json');
       const temporaryPath = `${requestPath}.${process.pid}.${randomUUID()}.tmp`;
       const request = { url, variant: payload.variant, createdAt: new Date().toISOString() };
+      if (payload.variant === 'reminder' && options.rewardReceipt) {
+        request.rewardReceipt = options.rewardReceipt;
+      }
       writeFileSync(temporaryPath, `${JSON.stringify(request)}\n`, { mode: 0o600 });
       renameSync(temporaryPath, requestPath);
     }

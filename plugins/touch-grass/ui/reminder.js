@@ -137,15 +137,21 @@
   document.querySelector('#follow-up').hidden = false;
   const question = document.querySelector('#follow-up-question');
   question.textContent = questions[payload.eventId] ?? 'Did you take a break?';
+  if (popup.mode === 'demo') yes.textContent = 'Yes';
   no.addEventListener('click', () => close.click());
   shopLink.addEventListener('click', () => native.touchGrass.postMessage('open-shop'));
-  yes.addEventListener('click', async () => {
+  yes.addEventListener('click', async (event) => {
+    if (!event.isTrusted) return;
     yes.disabled = no.disabled = close.disabled = true;
     feedback.hidden = true;
     stopTimer();
     try {
-      const { balance } = await rewardAction('claim');
-      question.textContent = `+1 coin · ${coinLabel(balance)} in your wallet`;
+      if (popup.mode === 'earn') {
+        const { balance } = await rewardAction('claim');
+        question.textContent = `+1 coin · ${coinLabel(balance)} in your wallet`;
+      } else {
+        question.textContent = 'Test reminder complete.';
+      }
       feedback.hidden = true;
       yes.hidden = no.hidden = true;
       shopLink.hidden = false;

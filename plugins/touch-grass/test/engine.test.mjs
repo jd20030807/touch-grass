@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { publishAgentSession } from '../src/bridge.mjs';
-import { defaultConfig, saveConfig } from '../src/config.mjs';
+import { defaultConfig, loadState, saveConfig } from '../src/config.mjs';
 import { inferHost, previewReminder, recordActivity, tickActivity } from '../src/engine.mjs';
 
 async function tempEnv() {
@@ -103,10 +103,13 @@ test('the native scheduler advances and delivers reminders without an agent leas
     const result = await tickActivity({
       env,
       nowMs: base + 60_000,
-      deliver: (payload) => { delivered.push(payload.id); }
+      deliver: (payload, { rewardReceipt }) => { delivered.push({ id: payload.id, rewardReceipt }); }
     });
     assert.equal(result.due, true);
-    assert.deepEqual(delivered, ['eyes']);
+    const { pendingReward } = await loadState(env);
+    assert.match(pendingReward.receiptId, /^[a-f\d-]{36}$/);
+    assert.equal(pendingReward.expiresAt, base + 60_000 + (config.reminderDurationSeconds + 10) * 1000);
+    assert.deepEqual(delivered, [{ id: 'eyes', rewardReceipt: pendingReward.receiptId }]);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

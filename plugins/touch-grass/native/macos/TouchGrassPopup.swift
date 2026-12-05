@@ -6,6 +6,7 @@ import WebKit
 private struct ReminderRequest: Decodable {
     let url: String
     let variant: String?
+    let rewardReceipt: UUID?
 }
 
 private struct SessionLease: Decodable {
@@ -415,7 +416,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             components.percentEncodedQuery = URLComponents(url: url, resolvingAgainstBaseURL: false)?.percentEncodedQuery
             if let localURL = components.url {
                 if previewMode && variant == "preview" { previewReminderURL = localURL }
-                showReminder(localURL, variant: variant)
+                showReminder(localURL, variant: variant, rewardReceipt: request.rewardReceipt)
                 return
             }
         }
@@ -470,17 +471,16 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             && FileManager.default.fileExists(atPath: standardized.path)
     }
 
-    private func showReminder(_ url: URL, variant: String) {
+    private func showReminder(_ url: URL, variant: String, rewardReceipt: UUID? = nil) {
         closeReminder()
         popupVariant = variant
-        let canClaim = variant == "reminder" || variant == "preview"
-        claimReceipt = canClaim ? UUID().uuidString : nil
+        claimReceipt = variant == "reminder" ? rewardReceipt?.uuidString.lowercased() : nil
 
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.userContentController.add(self, name: "touchGrass")
         if !variant.isEmpty {
-            let mode = variant == "shop" ? "shop" : "earn"
+            let mode = variant == "shop" ? "shop" : (claimReceipt == nil ? "demo" : "earn")
             let linger = previewMode && variant == "preview"
             configuration.userContentController.addUserScript(WKUserScript(
                 source: "window.touchGrassPopup = { mode: '\(mode)', linger: \(linger) };",

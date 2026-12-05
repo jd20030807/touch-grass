@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1 - 2026-12-05
+
+- Award coins only for Yes on scheduled reminders. Test reminders and chat requests do not change your wallet.
+
 ## 0.2.0 - 2026-12-04
 
 - Answer Yes or No on each break reminder and earn one coin for each Yes.

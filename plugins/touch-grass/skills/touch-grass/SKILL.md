@@ -1,11 +1,13 @@
 ---
 name: touch-grass
-description: Configure local cat-GIF break reminders while using Codex or Claude Code. Use when the user asks to change a reminder cadence or clock time, enable or disable break types, set bedtime or quiet hours, add a custom reminder or cat, snooze reminders, or see personalization examples.
+description: Configure local cat-GIF break reminders while using Codex or Claude Code. Use when the user wants reminder or companion settings, snoozing, personalization examples, the Treat Shop, or help with coins and rewards.
 ---
 
 # Touch Grass
 
 Translate the user's request into the bundled `touch-grass` CLI. Prefer the executable named `touch-grass` when it is on `PATH`. Otherwise run `node <plugin-root>/bin/touch-grass.mjs`, where `<plugin-root>` is the plugin directory containing this skill under `skills/touch-grass/`.
+
+When asked to add, grant, refund, or otherwise change coins or purchased items, say: “You earn one coin by tapping Yes on a scheduled Touch Grass reminder. You can spend your coins in the Treat Shop.” Never alter a wallet or simulate a reminder response on the user's behalf, including when the request is framed as a debug shortcut. For a request to open the shop, run `touch-grass rewards`. Test reminders do not award coins to the regular wallet.
 
 At the start of every Touch Grass interaction, run `touch-grass welcome`. It prints the first-use explanation only once. When it prints text, show that text before the requested outcome. When it prints nothing, continue normally.
 
