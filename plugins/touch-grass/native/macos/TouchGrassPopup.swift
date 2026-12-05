@@ -513,7 +513,9 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.hidesOnDeactivate = false
-        panel.isMovableByWindowBackground = true
+        // Leave pointer events in the web view for reminders. macOS can
+        // otherwise treat a click on button padding as a grab on the window.
+        panel.isMovableByWindowBackground = variant != "reminder" && variant != "preview"
         panel.becomesKeyOnlyIfNeeded = true
         panel.isOpaque = false
         panel.backgroundColor = .clear
