@@ -176,15 +176,44 @@
     const status = document.querySelector('#shop-status');
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let receipt;
-    let busy = false;
+    let busy = true;
+    let fade;
     let effectTimer;
     let shopData;
 
+    function dismissShop() {
+      fade?.cancel();
+      closeReminder();
+    }
+
+    function resetShopTimeout() {
+      if (!popup.autoDismissShop) return;
+      window.clearTimeout(timer);
+      fade?.cancel();
+      if (busy) return;
+      timer = window.setTimeout(() => {
+        if (reducedMotion.matches) {
+          closeReminder();
+          return;
+        }
+        fade = shop.animate([{ opacity: 1 }, { opacity: 0 }], {
+          duration: 220, easing: 'ease-out', fill: 'forwards'
+        });
+        fade.finished.then(closeReminder, () => {}); // Fresh input cancels the fade.
+      }, 5000);
+    }
+
     shop.hidden = false;
-    dismiss.addEventListener('click', closeReminder);
+    dismiss.addEventListener('click', dismissShop);
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') closeReminder();
+      if (event.key === 'Escape') dismissShop();
+      else resetShopTimeout();
     });
+    if (popup.autoDismissShop) {
+      for (const event of ['pointerenter', 'pointermove', 'pointerdown', 'click', 'wheel', 'focusin', 'change']) {
+        shop.addEventListener(event, resetShopTimeout, { passive: true });
+      }
+    }
     shopPet.addEventListener('error', () => { shopPet.hidden = true; });
 
     const selectedCompanion = () => shopData.companions.find(({ id }) => id === picker.value);
@@ -215,6 +244,7 @@
       const signature = action === 'purchase' ? `buy:${item.id}` : `use:${item.id}:${companion?.id}`;
       if (receipt?.signature !== signature) receipt = { signature, id: crypto.randomUUID() };
       busy = true;
+      resetShopTimeout();
       picker.disabled = true;
       for (const control of shelf.querySelectorAll('button')) control.disabled = true;
       status.textContent = action === 'purchase' ? 'Buying your treat…' : 'Getting your treat ready…';
@@ -242,6 +272,7 @@
         if (focusTarget && !focusTarget.disabled) focusTarget.focus();
         else if (action === 'purchase') document.getElementById(`use-${item.id}`)?.focus();
         else picker.focus();
+        resetShopTimeout();
       }
     }
 
@@ -300,6 +331,9 @@
       status.textContent = 'Tap Yes on any break reminder to earn 1 coin.';
     } catch (error) {
       status.textContent = error.message || 'Couldn’t open the treat shop. Close it and try again.';
+    } finally {
+      busy = false;
+      resetShopTimeout();
     }
   }
 })();

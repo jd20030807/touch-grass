@@ -110,6 +110,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     private var webView: WKWebView?
     private var statusItem: NSStatusItem?
     private var popupVariant = ""
+    private var shopAutoDismiss = false
     private var claimReceipt: String?
     private var previewReminderURL: URL?
     private var rewardsInFlight = false
@@ -457,14 +458,16 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     private func showShop(from reminderURL: URL? = nil) {
         guard !rewardsInFlight, let page = bundledReminderPage,
               var shopURL = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return }
-        if popupVariant == "shop" {
+        if popupVariant == "shop", !shopAutoDismiss {
             panel?.orderFrontRegardless()
             return
         }
         shopURL.percentEncodedQuery = reminderURL.flatMap {
             URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery
         }
-        if let url = shopURL.url { showReminder(url, variant: "shop") }
+        if let url = shopURL.url {
+            showReminder(url, variant: "shop", autoDismissShop: reminderURL != nil)
+        }
     }
 
     // The queue directory is user-only, so this crosses no privilege boundary,
@@ -479,9 +482,10 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             && FileManager.default.fileExists(atPath: standardized.path)
     }
 
-    private func showReminder(_ url: URL, variant: String, rewardReceipt: UUID? = nil) {
+    private func showReminder(_ url: URL, variant: String, rewardReceipt: UUID? = nil, autoDismissShop: Bool = false) {
         closeReminder()
         popupVariant = variant
+        shopAutoDismiss = autoDismissShop
         claimReceipt = variant == "reminder" ? rewardReceipt?.uuidString.lowercased() : nil
 
         let configuration = WKWebViewConfiguration()
@@ -491,7 +495,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             let mode = variant == "shop" ? "shop" : (claimReceipt == nil ? "demo" : "earn")
             let linger = previewMode && variant == "preview"
             configuration.userContentController.addUserScript(WKUserScript(
-                source: "window.touchGrassPopup = { mode: '\(mode)', linger: \(linger) };",
+                source: "window.touchGrassPopup = { mode: '\(mode)', linger: \(linger), autoDismissShop: \(autoDismissShop) };",
                 injectionTime: .atDocumentStart,
                 forMainFrameOnly: true
             ))
@@ -550,6 +554,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         panel = nil
         webView = nil
         popupVariant = ""
+        shopAutoDismiss = false
         claimReceipt = nil
         writeHeartbeat()
     }
