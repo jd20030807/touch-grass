@@ -177,45 +177,21 @@
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let receipt;
     let busy = true;
-    let fade;
     let effectTimer;
     let shopData;
 
-    function dismissShop() {
-      fade?.cancel();
-      closeReminder();
-    }
-
-    function resetShopTimeout() {
-      if (!popup.autoDismissShop) return;
-      window.clearTimeout(timer);
-      fade?.cancel();
-      if (busy || shop.matches(':hover')) return;
-      timer = window.setTimeout(() => {
-        // The shop may open beneath a pointer that hasn't moved yet.
-        if (shop.matches(':hover')) return;
-        if (reducedMotion.matches) {
-          closeReminder();
-          return;
-        }
-        fade = shop.animate([{ opacity: 1 }, { opacity: 0 }], {
-          duration: 220, easing: 'ease-out', fill: 'forwards'
-        });
-        fade.finished.then(() => {
-          if (!shop.matches(':hover')) closeReminder();
-          else resetShopTimeout();
-        }, () => {}); // Re-entering the shop cancels the fade.
-      }, 5000);
-    }
-
     shop.hidden = false;
-    dismiss.addEventListener('click', dismissShop);
+    dismiss.addEventListener('click', closeReminder);
     document.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') dismissShop();
+      if (event.key === 'Escape') closeReminder();
     });
     if (popup.autoDismissShop) {
-      shop.addEventListener('pointerenter', resetShopTimeout);
-      shop.addEventListener('pointerleave', resetShopTimeout);
+      const reportBounds = () => {
+        const { x, y, width, height } = shop.getBoundingClientRect();
+        native.touchGrass.postMessage({ action: 'shop-bounds', x, y, width, height });
+      };
+      new ResizeObserver(reportBounds).observe(shop);
+      window.addEventListener('resize', reportBounds);
     }
     shopPet.addEventListener('error', () => { shopPet.hidden = true; });
 
@@ -247,7 +223,6 @@
       const signature = action === 'purchase' ? `buy:${item.id}` : `use:${item.id}:${companion?.id}`;
       if (receipt?.signature !== signature) receipt = { signature, id: crypto.randomUUID() };
       busy = true;
-      resetShopTimeout();
       picker.disabled = true;
       for (const control of shelf.querySelectorAll('button')) control.disabled = true;
       status.textContent = action === 'purchase' ? 'Buying your treat…' : 'Getting your treat ready…';
@@ -275,7 +250,6 @@
         if (focusTarget && !focusTarget.disabled) focusTarget.focus();
         else if (action === 'purchase') document.getElementById(`use-${item.id}`)?.focus();
         else picker.focus();
-        resetShopTimeout();
       }
     }
 
@@ -336,7 +310,6 @@
       status.textContent = error.message || 'Couldn’t open the treat shop. Close it and try again.';
     } finally {
       busy = false;
-      resetShopTimeout();
     }
   }
 })();

@@ -1,8 +1,10 @@
 # Privacy
 
-Touch Grass runs locally and makes no network requests. It does not read or store prompt text, transcripts, source files, keystrokes, clicks, pointer coordinates, screen contents, window titles, tool arguments, or tool results.
+Touch Grass runs locally and makes no network requests. It does not read or store prompt text, transcripts, source files, keystrokes, click history, screen contents, window titles, tool arguments, or tool results.
 
-On macOS, the native companion checks whether Codex or Claude Desktop is currently in front and asks the operating system how many seconds have passed since any keyboard or mouse input. The apps are recognized by exact application bundle identifiers; no foreground-app name or history is written to disk. It does not receive the key, button, location, text, or application history. No global event tap or keylogger is installed.
+On macOS, the native companion checks whether Codex or Claude Desktop is currently in front and asks the operating system how many seconds have passed since any keyboard or mouse input. The apps are recognized by exact application bundle identifiers; no foreground-app name or history is written to disk. That activity check does not receive the key, button, location, text, or application history. No global event tap or keylogger is installed.
+
+While an automatically opened Treat Shop is visible, the companion checks whether the pointer is inside the shop so it can stay open while you hover. Pointer coordinates are used only for this check and are never saved.
 
 Optional agent lifecycle hooks let Touch Grass recognize Codex CLI, Claude Code CLI, and supported editor sessions. Those hooks keep only an opaque, hashed session lease alive without storing the original agent session ID. Desktop-app timing does not require those hooks.
 

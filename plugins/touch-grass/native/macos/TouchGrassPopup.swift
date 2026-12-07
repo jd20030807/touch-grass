@@ -26,6 +26,22 @@ private struct TouchGrassConfiguration: Decodable {
     let idleResetMinutes: Double?
 }
 
+struct ShopDismissal {
+    private var outsideSince: TimeInterval?
+
+    mutating func opacity(at now: TimeInterval, keepOpen: Bool, reduceMotion: Bool) -> CGFloat {
+        if keepOpen {
+            outsideSince = nil
+            return 1
+        }
+        if outsideSince == nil { outsideSince = now }
+        let fadeElapsed = now - (outsideSince ?? now) - 5
+        if fadeElapsed < 0 { return 1 }
+        if reduceMotion { return 0 }
+        return CGFloat(max(0, 1 - fadeElapsed / 0.22))
+    }
+}
+
 @MainActor
 private enum PresenceDetector {
     private static let codexBundleIdentifier = "com.openai.codex"
@@ -111,6 +127,9 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     private var statusItem: NSStatusItem?
     private var popupVariant = ""
     private var shopAutoDismiss = false
+    private var shopDismissal = ShopDismissal()
+    private var shopBounds: NSRect?
+    private var shopTimer: Timer?
     private var claimReceipt: String?
     private var previewReminderURL: URL?
     private var rewardsInFlight = false
@@ -238,6 +257,7 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
 
     func applicationWillTerminate(_ notification: Notification) {
         isTerminating = true
+        shopTimer?.invalidate()
         schedulerProcess?.terminate()
         try? FileManager.default.removeItem(at: heartbeatURL)
         try? FileManager.default.removeItem(at: presenceURL)
@@ -482,6 +502,38 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
             && FileManager.default.fileExists(atPath: standardized.path)
     }
 
+    @objc private func updateShopDismissal() {
+        guard let panel, let webView, let shopBounds, panel.isVisible else { return }
+        let pointer = webView.convert(panel.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+        let opacity = shopDismissal.opacity(
+            at: ProcessInfo.processInfo.systemUptime,
+            keepOpen: shopBounds.contains(pointer) || rewardsInFlight,
+            reduceMotion: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        )
+        if opacity == 0 { closeReminder() }
+        else if panel.alphaValue != opacity { panel.alphaValue = opacity }
+    }
+
+    private func setShopBounds(_ body: [String: Any]) {
+        guard let webView,
+              let x = body["x"] as? CGFloat, let y = body["y"] as? CGFloat,
+              let width = body["width"] as? CGFloat, let height = body["height"] as? CGFloat,
+              x.isFinite, y.isFinite, width.isFinite, height.isFinite,
+              width > 0, height > 0 else { return }
+        // The page measures from its top edge. Convert to the native view so
+        // the transparent space around the shop is excluded.
+        let top = webView.isFlipped ? y : webView.bounds.height - y - height
+        let bounds = webView.bounds.intersection(NSRect(x: x, y: top, width: width, height: height))
+        guard !bounds.isEmpty else { return }
+        shopBounds = bounds
+        if shopTimer == nil {
+            let timer = Timer(timeInterval: 1.0 / 30, target: self, selector: #selector(updateShopDismissal), userInfo: nil, repeats: true)
+            RunLoop.main.add(timer, forMode: .common)
+            shopTimer = timer
+        }
+        updateShopDismissal()
+    }
+
     private func showReminder(_ url: URL, variant: String, rewardReceipt: UUID? = nil, autoDismissShop: Bool = false) {
         closeReminder()
         popupVariant = variant
@@ -547,6 +599,10 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     }
 
     private func closeReminder() {
+        shopTimer?.invalidate()
+        shopTimer = nil
+        shopBounds = nil
+        shopDismissal = ShopDismissal()
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "touchGrass")
         webView?.configuration.userContentController.removeScriptMessageHandler(forName: "touchGrassRewards", contentWorld: .page)
         panel?.orderOut(nil)
@@ -564,7 +620,12 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         didReceive message: WKScriptMessage
     ) {
         guard message.name == "touchGrass", message.frameInfo.isMainFrame,
-              message.webView === webView, !rewardsInFlight else { return }
+              message.webView === webView else { return }
+        if shopAutoDismiss, let body = message.body as? [String: Any], body["action"] as? String == "shop-bounds" {
+            setShopBounds(body)
+            return
+        }
+        guard !rewardsInFlight else { return }
         if message.body as? String == "close" { closeReminder() }
         if message.body as? String == "open-shop", popupVariant == "reminder" || popupVariant == "preview" {
             showShop(from: message.frameInfo.request.url)
