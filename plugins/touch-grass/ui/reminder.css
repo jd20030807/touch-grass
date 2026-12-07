@@ -266,14 +266,14 @@ h1 {
 .pill--yes { background: var(--sage-soft); }
 .pill--yes span { color: #70501e; }
 .pill--yes .coin { width: 14px; height: 14px; }
-.follow-up .pill {
+.follow-up__actions .pill {
   appearance: none;
   min-inline-size: 64px;
   min-block-size: 28px;
 }
-.follow-up .pill:not(.pill--yes) { background: var(--cloud); }
-.follow-up .pill:enabled:hover { background: #edf1e9; }
-.follow-up .pill > * { pointer-events: none; }
+.follow-up__actions .pill:not(.pill--yes) { background: var(--cloud); }
+.follow-up__actions .pill:enabled:hover { background: #edf1e9; }
+.follow-up__actions .pill > * { pointer-events: none; }
 .feedback { margin: 4px 0 0; font-size: 10px; color: #685128; line-height: 1.15; }
 
 .shop {

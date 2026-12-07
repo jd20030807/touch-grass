@@ -131,8 +131,6 @@
   };
   const yes = document.querySelector('#yes');
   const no = document.querySelector('#no');
-  const answers = document.querySelector('#answers');
-  const shopLink = document.querySelector('#open-shop');
   const feedback = document.querySelector('#reminder-feedback');
   banner.classList.add('banner--interactive');
   document.querySelector('#follow-up').hidden = false;
@@ -140,23 +138,14 @@
   question.textContent = questions[payload.eventId] ?? 'Did you take a break?';
   if (popup.mode === 'demo') yes.textContent = 'Yes';
   no.addEventListener('click', closeReminder);
-  shopLink.addEventListener('click', () => {
-    stopTimer();
-    native.touchGrass.postMessage('open-shop');
-  });
   yes.addEventListener('click', async (event) => {
     if (!event.isTrusted || yes.disabled) return;
     yes.disabled = no.disabled = close.disabled = true;
     feedback.hidden = true;
     stopTimer();
     try {
-      const reward = popup.mode === 'earn' ? await rewardAction('claim') : null;
-      title.textContent = reward ? 'Coin earned' : 'Test reminder complete';
-      message.textContent = reward ? `${coinLabel(reward.balance)} in your wallet.` : 'You can try the Treat Shop from here.';
-      question.hidden = answers.hidden = true;
-      shopLink.hidden = false;
-      shopLink.focus();
-      if (!popup.linger) startTimer(8);
+      if (popup.mode === 'earn') await rewardAction('claim');
+      native.touchGrass.postMessage('open-shop');
     } catch (error) {
       feedback.textContent = error.message || 'Couldn’t save your coin. Try again.';
       feedback.hidden = false;
