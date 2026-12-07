@@ -451,12 +451,20 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
     }
 
     @objc private func openShop() {
-        guard !rewardsInFlight, let url = bundledReminderPage else { return }
+        showShop()
+    }
+
+    private func showShop(from reminderURL: URL? = nil) {
+        guard !rewardsInFlight, let page = bundledReminderPage,
+              var shopURL = URLComponents(url: page, resolvingAgainstBaseURL: false) else { return }
         if popupVariant == "shop" {
             panel?.orderFrontRegardless()
             return
         }
-        showReminder(url, variant: "shop")
+        shopURL.percentEncodedQuery = reminderURL.flatMap {
+            URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedQuery
+        }
+        if let url = shopURL.url { showReminder(url, variant: "shop") }
     }
 
     // The queue directory is user-only, so this crosses no privilege boundary,
@@ -553,6 +561,9 @@ final class TouchGrassApp: NSObject, NSApplicationDelegate, WKScriptMessageHandl
         guard message.name == "touchGrass", message.frameInfo.isMainFrame,
               message.webView === webView, !rewardsInFlight else { return }
         if message.body as? String == "close" { closeReminder() }
+        if message.body as? String == "open-shop", popupVariant == "reminder" || popupVariant == "preview" {
+            showShop(from: message.frameInfo.request.url)
+        }
     }
 
     func userContentController(
