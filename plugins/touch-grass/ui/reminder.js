@@ -136,7 +136,7 @@
   document.querySelector('#follow-up').hidden = false;
   const question = document.querySelector('#follow-up-question');
   question.textContent = questions[payload.eventId] ?? 'Did you take a break?';
-  if (popup.mode === 'demo') yes.textContent = 'Yes';
+  if (popup.mode === 'demo') document.querySelector('#coin-award').hidden = true;
   no.addEventListener('click', closeReminder);
   yes.addEventListener('click', async (event) => {
     if (!event.isTrusted || yes.disabled) return;
