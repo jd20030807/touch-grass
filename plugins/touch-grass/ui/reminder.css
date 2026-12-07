@@ -349,6 +349,7 @@ h1 {
 .shelf__item small { color: var(--ink-soft); font-size: 10.5px; font-variant-numeric: tabular-nums; }
 .shelf__item .pill { min-width: 56px; }
 .shop__status { min-height: 15px; margin: 9px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.3; }
+.shop__tip { margin: 7px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.3; }
 
 ::selection {
   background: #d8e5d3;
