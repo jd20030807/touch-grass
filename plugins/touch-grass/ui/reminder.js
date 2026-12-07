@@ -190,8 +190,10 @@
       if (!popup.autoDismissShop) return;
       window.clearTimeout(timer);
       fade?.cancel();
-      if (busy) return;
+      if (busy || shop.matches(':hover')) return;
       timer = window.setTimeout(() => {
+        // The shop may open beneath a pointer that hasn't moved yet.
+        if (shop.matches(':hover')) return;
         if (reducedMotion.matches) {
           closeReminder();
           return;
@@ -199,7 +201,10 @@
         fade = shop.animate([{ opacity: 1 }, { opacity: 0 }], {
           duration: 220, easing: 'ease-out', fill: 'forwards'
         });
-        fade.finished.then(closeReminder, () => {}); // Fresh input cancels the fade.
+        fade.finished.then(() => {
+          if (!shop.matches(':hover')) closeReminder();
+          else resetShopTimeout();
+        }, () => {}); // Re-entering the shop cancels the fade.
       }, 5000);
     }
 
@@ -207,12 +212,10 @@
     dismiss.addEventListener('click', dismissShop);
     document.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') dismissShop();
-      else resetShopTimeout();
     });
     if (popup.autoDismissShop) {
-      for (const event of ['pointerenter', 'pointermove', 'pointerdown', 'click', 'wheel', 'focusin', 'change']) {
-        shop.addEventListener(event, resetShopTimeout, { passive: true });
-      }
+      shop.addEventListener('pointerenter', resetShopTimeout);
+      shop.addEventListener('pointerleave', resetShopTimeout);
     }
     shopPet.addEventListener('error', () => { shopPet.hidden = true; });
 
